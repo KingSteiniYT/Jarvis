@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>JARVIS</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#111;--panel:#1c1c1c;--line:#383838;--text:#f2f2f2;--muted:#a8a8a8}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+body{overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:54px 54px;animation:gridMove 18s linear infinite;pointer-events:none}
+@keyframes gridMove{to{background-position:54px 54px,54px 54px}}
+.orbBg{position:fixed;width:340px;height:340px;right:-110px;top:70px;border:1px solid rgba(255,255,255,.13);border-radius:50%;animation:floatOrb 9s ease-in-out infinite;pointer-events:none}
+@keyframes floatOrb{50%{transform:translateY(-18px) scale(1.04)}}
+.wrap{width:min(980px,100%);margin:0 auto;padding:0 20px 54px;position:relative}
+.topbar{height:70px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+.brand{font-weight:900;letter-spacing:.04em}.brand span{color:#8f8f8f}
+.pill{color:var(--muted);font:10px Consolas,monospace;letter-spacing:.12em;border:1px solid #4d4d4d;border-radius:999px;padding:8px 12px;background:transparent}
+.hero{padding:54px 0 8px}
+.eyebrow{font:11px Consolas,monospace;letter-spacing:.14em;color:var(--muted);display:flex;align-items:center;gap:10px}
+.dot{width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 14px rgba(255,255,255,.8);animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.4;transform:scale(.7)}}
+h1{margin:20px 0 14px;font-size:clamp(52px,10vw,96px);line-height:.95;letter-spacing:-.06em}
+h1 span{color:#8f8f8f}
+.sub{max-width:650px;color:var(--muted);line-height:1.8;margin:0}
+.main{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;margin-top:36px}
+.card{border:1px solid var(--line);border-radius:26px;background:rgba(28,28,28,.94);padding:26px;position:relative;overflow:hidden}
+.card h2{margin:0 0 10px;font-size:30px;letter-spacing:-.04em}
+.card p{color:var(--muted);line-height:1.7}
+.voiceStage{min-height:430px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.voiceOrb{width:190px;height:190px;border-radius:50%;border:1px solid #555;display:grid;place-items:center;position:relative;margin:8px 0 24px;transition:.35s;background:#161616}
+.voiceOrb:before,.voiceOrb:after{content:"";position:absolute;border:1px solid rgba(255,255,255,.16);border-radius:50%;inset:-22px}
+.voiceOrb:after{inset:-46px;opacity:.55}
+.voiceOrbInner{width:92px;height:92px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font-size:42px;font-weight:900;transition:.3s}
+body[data-state="standby"] .voiceOrb{box-shadow:0 0 0 0 rgba(255,255,255,.18);animation:standbyPulse 2.6s ease-in-out infinite}
+body[data-state="active"] .voiceOrb{transform:scale(1.06);border-color:#fff;box-shadow:0 0 55px rgba(255,255,255,.28)}
+body[data-state="active"] .voiceOrbInner{transform:scale(1.12)}
+body[data-state="processing"] .voiceOrb{animation:spin 1.4s linear infinite}
+body[data-state="speaking"] .voiceOrb{animation:speaking 0.72s ease-in-out infinite}
+body[data-state="off"] .voiceOrb{opacity:.42;filter:grayscale(1)}
+@keyframes standbyPulse{50%{box-shadow:0 0 42px rgba(255,255,255,.16)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes speaking{50%{transform:scale(1.045);box-shadow:0 0 58px rgba(255,255,255,.32)}}
+.status{font:11px Consolas,monospace;letter-spacing:.16em;color:var(--muted)}
+.statusText{font-size:28px;font-weight:900;letter-spacing:-.035em;margin:9px 0 6px}
+.heard{min-height:52px;color:var(--muted);line-height:1.6;max-width:520px}
+.buttons{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:20px}
+button{font:inherit;cursor:pointer}
+.primary,.secondary,.danger{border-radius:999px;padding:15px 22px;font-weight:900}
+.primary{border:0;background:#fff;color:#111}
+.secondary{border:1px solid #4d4d4d;background:transparent;color:#fff}
+.danger{border:1px solid #666;background:#262626;color:#fff}
+button:active{transform:scale(.97)}
+.micIndicator{display:inline-flex;align-items:center;gap:9px;border:1px solid var(--line);background:#161616;border-radius:999px;padding:10px 14px;font-weight:900;font-size:14px;margin-top:18px}
+.micDot{width:10px;height:10px;border-radius:50%;background:#666}
+body:not([data-state="off"]) .micDot{background:#fff;box-shadow:0 0 14px rgba(255,255,255,.9);animation:pulse 1.4s ease-in-out infinite}
+.log{display:flex;flex-direction:column;gap:12px;max-height:430px;overflow:auto;padding-right:4px}
+.msg{border:1px solid var(--line);border-radius:18px;padding:14px 15px;line-height:1.6;background:#161616}
+.msg small{display:block;color:#777;font:10px Consolas,monospace;letter-spacing:.12em;margin-bottom:5px}
+.msg.user{margin-left:34px;background:#f2f2f2;color:#111;border-color:#fff}
+.msg.user small{color:#666}
+.msg.jarvis{margin-right:34px}
+.examples{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.chip{border:1px solid #444;background:transparent;color:#ddd;border-radius:999px;padding:9px 12px;font-size:13px;font-weight:800}
+.notice{border:1px dashed #4d4d4d;border-radius:20px;padding:16px;color:var(--muted);line-height:1.7;margin-top:18px;background:#161616}
+.ticker{overflow:hidden;border-block:1px solid var(--line);background:#161616;white-space:nowrap;padding:13px 0;margin:48px -20px -54px;position:relative}
+.tickerTrack{display:inline-flex;gap:34px;padding-right:34px;animation:tick 26s linear infinite;font:11px Consolas,monospace;letter-spacing:.12em;color:var(--muted)}
+.tickerTrack b{color:#fff}
+@keyframes tick{to{transform:translateX(-50%)}}
+@media(max-width:760px){.main{grid-template-columns:1fr}.hero{padding-top:42px}.voiceStage{min-height:500px}.pill{display:none}}
+</style>
+</head>
+<body data-state="off">
+<div class="orbBg"></div>
+<div class="wrap">
+<header class="topbar">
+<div class="brand">JAR<span>VIS</span></div>
+<div class="pill">WAKE WORD · “JARVIS”</div>
+</header>
+
+<section class="hero">
+<div class="eyebrow"><span class="dot"></span>SPRACHASSISTENT</div>
+<h1>Sag einfach<br><span>„JARVIS“.</span></h1>
+<p class="sub">Aktiviere einmal den Mikrofonmodus. Danach wartet JARVIS im Bereitschaftsmodus auf das Aktivierungswort und hört anschließend auf deine eigentliche Frage.</p>
+</section>
+
+<main class="main">
+<section class="card voiceStage">
+<div class="voiceOrb"><div class="voiceOrbInner" id="orbIcon">J</div></div>
+<div class="status" id="statusCode">DEAKTIVIERT</div>
+<div class="statusText" id="statusText">Mikrofon ist aus</div>
+<div class="heard" id="heardText">Tippe auf „Mikrofonmodus aktivieren“, damit JARVIS auf „JARVIS“ warten kann.</div>
+
+<div class="micIndicator"><span class="micDot"></span><span id="micText">Mikrofon aus</span></div>
+
+<div class="buttons">
+<button class="primary" id="micToggle">🎙 Mikrofonmodus aktivieren</button>
+<button class="secondary" id="manualBtn">Jetzt sprechen</button>
+<button class="danger" id="cancelBtn">Abbrechen</button>
+</div>
+</section>
+
+<section class="card">
+<h2>Gespräch</h2>
+<p>Hier siehst du, was JARVIS verstanden und geantwortet hat.</p>
+<div class="log" id="log">
+<div class="msg jarvis"><small>JARVIS</small>Bereit. Aktiviere den Mikrofonmodus und sag dann „JARVIS“.</div>
+</div>
+
+<div class="examples">
+<button class="chip" data-command="Wie ist das Wetter heute?">Wetter</button>
+<button class="chip" data-command="Wie spät ist es?">Uhrzeit</button>
+<button class="chip" data-command="Welcher Tag ist heute?">Datum</button>
+<button class="chip" data-command="Was ist 128 mal 46?">Rechnen</button>
+<button class="chip" data-command="Suche nach schwarzen Löchern">Websuche</button>
+<button class="chip" data-command="Öffne YouTube">YouTube öffnen</button>
+</div>
+
+<div class="notice" id="supportNotice">
+<strong>Datenschutz:</strong> Das Mikrofon ist nur aktiv, wenn du den Mikrofonmodus einschaltest. Die Wake-Word-Erkennung läuft über die Spracherkennung deines Browsers. Auf iOS/Safari kann das System die Erkennung im Hintergrund oder bei gesperrtem Bildschirm unterbrechen; JARVIS zeigt das dann an und kann danach neu gestartet werden.
+</div>
+</section>
+</main>
+
+<div class="ticker" aria-hidden="true"><div class="tickerTrack" id="ticker">
+<span><b>JARVIS</b></span><span>·</span><span>WAKE WORD</span><span>·</span><span>BEREITSCHAFT</span><span>·</span><span>SPRACHASSISTENT</span><span>·</span>
+</div></div>
+</div>
+
+<script>
+"use strict";
+
+const ticker=document.getElementById("ticker");
+ticker.innerHTML+=ticker.innerHTML;
+
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+const logEl=document.getElementById("log");
+const statusCode=document.getElementById("statusCode");
+const statusText=document.getElementById("statusText");
+const heardText=document.getElementById("heardText");
+const micText=document.getElementById("micText");
+const micToggle=document.getElementById("micToggle");
+const manualBtn=document.getElementById("manualBtn");
+const cancelBtn=document.getElementById("cancelBtn");
+const orbIcon=document.getElementById("orbIcon");
+
+let state="off"; 
+let micEnabled=false;
+let recognition=null;
+let recognitionRunning=false;
+let restartTimer=null;
+let commandTimer=null;
+let commandBuffer="";
+let lastFinalAt=0;
+let audioCtx=null;
+let micStream=null;
+let interrupted=false;
+
+const STATE_INFO={
+off:{code:"DEAKTIVIERT",title:"Mikrofon ist aus",mic:"Mikrofon aus",icon:"J"},
+standby:{code:"BEREITSCHAFTSMODUS",title:"Ich warte auf „JARVIS“",mic:"Mikrofon aktiv · Wake-Word",icon:"◉"},
+active:{code:"AKTIVMODUS",title:"Ja, ich höre.",mic:"Mikrofon aktiv · Befehl",icon:"🎙"},
+processing:{code:"VERARBEITUNGSMODUS",title:"Ich verarbeite das …",mic:"Mikrofon pausiert",icon:"…"},
+speaking:{code:"ANTWORTMODUS",title:"JARVIS antwortet",mic:"Mikrofon pausiert",icon:"♪"},
+error:{code:"UNTERBROCHEN",title:"Mikrofon unterbrochen",mic:"Mikrofon nicht aktiv",icon:"!"}
+};
+
+function setState(next,heard){
+state=next;
+document.body.dataset.state=next;
+const info=STATE_INFO[next]||STATE_INFO.off;
+statusCode.textContent=info.code;
+statusText.textContent=info.title;
+micText.textContent=info.mic;
+orbIcon.textContent=info.icon;
+if(heard!==undefined)heardText.textContent=heard;
+micToggle.textContent=micEnabled?"🔇 Mikrofonmodus ausschalten":"🎙 Mikrofonmodus aktivieren";
+}
+function addMessage(who,text){
+const div=document.createElement("div");
+div.className="msg "+who;
+const small=document.createElement("small");
+small.textContent=who==="user"?"DU":"JARVIS";
+div.appendChild(small);
+div.appendChild(document.createTextNode(text));
+logEl.appendChild(div);
+logEl.scrollTop=logEl.scrollHeight;
+}
+function beep(freq=880,dur=.09){
+try{
+audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();
+osc.type="sine";osc.frequency.value=freq;
+gain.gain.setValueAtTime(.0001,audioCtx.currentTime);
+gain.gain.exponentialRampToValueAtTime(.14,audioCtx.currentTime+.015);
+gain.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+dur);
+osc.connect(gain);gain.connect(audioCtx.destination);
+osc.start();osc.stop(audioCtx.currentTime+dur+.02);
+}catch(e){}
+}
+function normalize(text){
+return text.toLowerCase()
+.replace(/[.,!?;:]/g," ")
+.replace(/\s+/g," ")
+.trim();
+}
+function findWakeWord(text){
+const clean=normalize(text);
+const variants=["jarvis","jarwis","jarviss","jarves","jarvisch","scharvis"];
+for(const word of variants){
+const index=clean.indexOf(word);
+if(index>=0){
+return{
+found:true,
+before:clean.slice(0,index).trim(),
+after:clean.slice(index+word.length).trim()
+};
+}
+}
+return{found:false,after:""};
+}
+function createRecognition(){
+if(!SpeechRecognition)return null;
+const rec=new SpeechRecognition();
+rec.lang="de-DE";
+rec.continuous=true;
+rec.interimResults=true;
+rec.maxAlternatives=3;
+
+rec.onstart=()=>{
+recognitionRunning=true;
+interrupted=false;
+if(micEnabled&&state!=="processing"&&state!=="speaking"){
+if(state==="active")setState("active","Sprich jetzt deine Frage oder Anweisung.");
+else setState("standby","Sag „JARVIS“, um mich zu aktivieren.");
+}
+};
+rec.onresult=event=>{
+let interim="";
+let finalText="";
+for(let i=event.resultIndex;i<event.results.length;i++){
+const result=event.results[i];
+let best=result[0].transcript;
+for(let j=0;j<result.length;j++){
+if(findWakeWord(result[j].transcript).found){best=result[j].transcript;break}
+}
+if(result.isFinal)finalText+=best+" ";
+else interim+=best+" ";
+}
+const heard=(finalText||interim).trim();
+if(!heard)return;
+
+if(state==="standby"){
+heardText.textContent="Gehört: „"+heard+"“";
+const wake=findWakeWord(heard);
+if(wake.found){
+activateAssistant(wake.after);
+}
+return;
+}
+
+if(state==="active"){
+heardText.textContent="Du sagst: „"+heard+"“";
+if(finalText.trim()){
+commandBuffer=(commandBuffer+" "+finalText.trim()).trim();
+lastFinalAt=Date.now();
+scheduleCommandProcessing(900);
+}else{
+scheduleCommandProcessing(2600,heard);
+}
+}
+};
+rec.onerror=event=>{
+recognitionRunning=false;
+if(!micEnabled)return;
+if(event.error==="not-allowed"||event.error==="service-not-allowed"){
+micEnabled=false;
+setState("error","Mikrofonzugriff wurde nicht erlaubt. Erlaube das Mikrofon in Safari und aktiviere den Modus erneut.");
+addMessage("jarvis","Ich konnte nicht auf das Mikrofon zugreifen. Bitte erlaube den Mikrofonzugriff und versuche es erneut.");
+return;
+}
+if(event.error==="aborted")return;
+interrupted=true;
+setState("error","Die Spracherkennung wurde unterbrochen. Ich versuche, sie neu zu starten.");
+scheduleRestart(900);
+};
+rec.onend=()=>{
+recognitionRunning=false;
+if(micEnabled&&(state==="standby"||state==="active"||state==="error")){
+scheduleRestart(350);
+}
+};
+return rec;
+}
+function startRecognition(){
+if(!micEnabled||recognitionRunning||state==="processing"||state==="speaking")return;
+if(!recognition)recognition=createRecognition();
+if(!recognition){
+setState("error","Spracherkennung wird von diesem Browser nicht unterstützt. Auf dem iPhone bitte Safari verwenden und Mikrofon erlauben.");
+return;
+}
+try{recognition.start()}catch(e){scheduleRestart(700)}
+}
+function stopRecognition(){
+clearTimeout(restartTimer);
+if(recognition&&recognitionRunning){
+try{recognition.stop()}catch(e){}
+}
+recognitionRunning=false;
+}
+function scheduleRestart(delay){
+clearTimeout(restartTimer);
+restartTimer=setTimeout(startRecognition,delay||500);
+}
+async function enableMic(){
+if(!SpeechRecognition){
+setState("error","Dieser Browser unterstützt keine Spracherkennung. Bitte öffne JARVIS in Safari oder Chrome.");
+addMessage("jarvis","Spracherkennung wird hier leider nicht unterstützt.");
+return;
+}
+try{
+if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+micStream=await navigator.mediaDevices.getUserMedia({audio:true});
+}
+micEnabled=true;
+interrupted=false;
+setState("standby","Sag „JARVIS“, um mich zu aktivieren.");
+beep(660,.08);
+startRecognition();
+}catch(e){
+micEnabled=false;
+setState("error","Mikrofonzugriff wurde abgelehnt oder ist nicht verfügbar.");
+addMessage("jarvis","Ohne Mikrofonerlaubnis kann ich nicht auf das Aktivierungswort hören.");
+}
+}
+function disableMic(){
+micEnabled=false;
+clearTimeout(commandTimer);
+commandBuffer="";
+stopRecognition();
+if(micStream){
+micStream.getTracks().forEach(track=>track.stop());
+micStream=null;
+}
+speechSynthesis.cancel();
+setState("off","Tippe auf „Mikrofonmodus aktivieren“, damit JARVIS auf „JARVIS“ warten kann.");
+}
+function activateAssistant(commandAfterWake){
+beep(920,.1);
+setTimeout(()=>beep(1240,.09),95);
+commandBuffer="";
+setState("active","Ja, ich höre. Sprich jetzt deine Frage oder Anweisung.");
+if(commandAfterWake&&commandAfterWake.length>2){
+commandBuffer=commandAfterWake;
+heardText.textContent="Du sagst: „"+commandAfterWake+"“";
+scheduleCommandProcessing(1000);
+}else{
+speak("Ja, ich höre.",true);
+scheduleCommandProcessing(9000,"");
+}
+}
+function scheduleCommandProcessing(delay,interimText){
+clearTimeout(commandTimer);
+commandTimer=setTimeout(()=>{
+const command=(commandBuffer||interimText||"").trim();
+if(state!=="active")return;
+if(!command){
+returnToStandby("Ich habe keinen Befehl gehört. Ich warte wieder auf „JARVIS“.");
+return;
+}
+processCommand(command);
+},delay);
+}
+function returnToStandby(message){
+commandBuffer="";
+clearTimeout(commandTimer);
+if(micEnabled){
+setState("standby",message||"Sag „JARVIS“, um mich zu aktivieren.");
+startRecognition();
+}else{
+setState("off","Mikrofon ist aus.");
+}
+}
+function speak(text,keepListening){
+return new Promise(resolve=>{
+if(!("speechSynthesis" in window)){resolve();return}
+speechSynthesis.cancel();
+const utterance=new SpeechSynthesisUtterance(text);
+utterance.lang="de-DE";
+utterance.rate=1;
+utterance.pitch=.92;
+const voices=speechSynthesis.getVoices();
+const german=voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith("de"));
+if(german)utterance.voice=german;
+
+if(!keepListening){
+stopRecognition();
+setState("speaking","„"+text+"“");
+}
+utterance.onend=resolve;
+utterance.onerror=resolve;
+speechSynthesis.speak(utterance);
+setTimeout(resolve,Math.max(2500,text.length*95));
+});
+}
+async function answer(text){
+addMessage("jarvis",text);
+await speak(text,false);
+returnToStandby();
+}
+function extractAfter(text,words){
+const clean=normalize(text);
+for(const word of words){
+const i=clean.indexOf(word);
+if(i>=0)return clean.slice(i+word.length).trim();
+}
+return "";
+}
+function calculate(text){
+const clean=normalize(text)
+.replace(/plus/g,"+").replace(/minus/g,"-")
+.replace(/mal/g,"*").replace(/geteilt durch/g,"/")
+.replace(/x/g,"*").replace(/,/g,".");
+const match=clean.match(/-?\d+(?:\.\d+)?\s*[\+\-\*\/]\s*-?\d+(?:\.\d+)?/);
+if(!match)return null;
+try{
+const result=Function("return ("+match[0]+")")();
+if(!Number.isFinite(result))return "Das kann ich so nicht berechnen.";
+return "Das Ergebnis ist "+String(Math.round(result*10000)/10000).replace(".",",")+".";
+}catch(e){return null}
+}
+async function weatherAnswer(){
+if(!navigator.geolocation)return "Ich brauche deinen Standort, um das Wetter zu prüfen.";
+setState("processing","Ich recherchiere das Wetter für dich.");
+await speak("Ich recherchiere das Wetter für dich.",false);
+try{
+const pos=await new Promise((resolve,reject)=>{
+navigator.geolocation.getCurrentPosition(resolve,reject,{timeout:9000});
+});
+const lat=pos.coords.latitude,lon=pos.coords.longitude;
+const url="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+"&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1";
+const response=await fetch(url);
+const data=await response.json();
+const current=data.current,daily=data.daily;
+const codes={0:"klar",1:"überwiegend klar",2:"teilweise bewölkt",3:"bewölkt",45:"neblig",48:"neblig",51:"mit leichtem Nieselregen",53:"mit Nieselregen",55:"mit starkem Nieselregen",61:"mit leichtem Regen",63:"mit Regen",65:"mit starkem Regen",71:"mit leichtem Schnee",73:"mit Schnee",75:"mit starkem Schnee",80:"mit Regenschauern",81:"mit Regenschauern",82:"mit starken Regenschauern",95:"mit Gewitter"};
+const desc=codes[current.weather_code]||"wechselhaft";
+return "Aktuell sind es "+Math.round(current.temperature_2m)+" Grad und es ist "+desc+". Gefühlt sind es "+
+Math.round(current.apparent_temperature)+" Grad. Heute liegt die Temperatur zwischen "+
+Math.round(daily.temperature_2m_min[0])+" und "+Math.round(daily.temperature_2m_max[0])+
+" Grad. Die Regenwahrscheinlichkeit liegt bei maximal "+Math.round(daily.precipitation_probability_max[0]||0)+" Prozent.";
+}catch(e){
+return "Ich konnte das Wetter gerade nicht abrufen. Prüfe bitte die Standortfreigabe.";
+}
+}
+async function processCommand(rawCommand){
+clearTimeout(commandTimer);
+commandBuffer="";
+const command=rawCommand.trim();
+const clean=normalize(command);
+addMessage("user",command);
+stopRecognition();
+setState("processing","Ich verarbeite: „"+command+"“");
+
+try{
+if(clean.includes("wetter")){
+const result=await weatherAnswer();
+await answer(result);return;
+}
+if(clean.includes("uhrzeit")||clean.includes("wie spät")||clean.includes("wie spaet")){
+const now=new Date();
+await answer("Es ist "+now.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" Uhr.");return;
+}
+if(clean.includes("datum")||clean.includes("welcher tag")||clean.includes("heute für ein tag")){
+const now=new Date();
+await answer("Heute ist "+now.toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+".");return;
+}
+const calc=calculate(command);
+if(calc){await answer(calc);return}
+
+if(clean.startsWith("öffne")||clean.startsWith("oeffne")||clean.includes("öffne ")){
+const target=extractAfter(command,["öffne","oeffne"])||clean;
+const sites={
+youtube:"https://www.youtube.com",
+google:"https://www.google.com",
+wikipedia:"https://de.wikipedia.org",
+instagram:"https://www.instagram.com",
+whatsapp:"https://web.whatsapp.com",
+maps:"https://maps.google.com",
+karten:"https://maps.google.com"
+};
+for(const name in sites){
+if(target.includes(name)){
+await answer("Ich öffne "+name+".");
+window.open(sites[name],"_blank");
+return;
+}
+}
+await answer("Diese Seite kenne ich noch nicht.");return;
+}
+if(clean.includes("suche")||clean.includes("google")||clean.includes("recherchiere")){
+let query=extractAfter(command,["suche nach","suche","recherchiere","google nach","google"]);
+if(!query)query=command;
+await answer("Ich suche nach "+query+".");
+window.open("https://www.google.com/search?q="+encodeURIComponent(query),"_blank");
+return;
+}
+if(clean.includes("witz")){
+const jokes=[
+"Warum können Geister so schlecht lügen? Weil man durch sie hindurchsehen kann.",
+"Was macht ein Pirat am Computer? Er drückt die Enter-Taste.",
+"Warum hat der Mathematikbuch schlechte Laune? Es hat zu viele Probleme."
+];
+await answer(jokes[Math.floor(Math.random()*jokes.length)]);return;
+}
+if(clean.includes("hallo")||clean.includes("hey")){
+await answer("Hallo. Wie kann ich helfen?");return;
+}
+if(clean.includes("wer bist du")){
+await answer("Ich bin JARVIS, dein Sprachassistent in dieser Web-App.");return;
+}
+if(clean.includes("danke")){
+await answer("Gerne.");return;
+}
+if(clean.includes("mikrofon aus")||clean.includes("deaktiviere dich")||clean.includes("schalte dich aus")){
+await answer("Mikrofonmodus wird ausgeschaltet.");
+disableMic();return;
+}
+await answer("Dazu habe ich noch keine direkte Funktion. Ich kann zum Beispiel Wetter, Uhrzeit, Datum, Rechnungen, Websuchen und das Öffnen von Webseiten übernehmen.");
+}catch(e){
+await answer("Es ist ein Fehler aufgetreten. Bitte versuche es noch einmal.");
+}
+}
+
+micToggle.onclick=()=>{
+initAudio();
+if(micEnabled)disableMic();
+else enableMic();
+};
+manualBtn.onclick=async()=>{
+initAudio();
+if(!micEnabled)await enableMic();
+if(micEnabled){
+speechSynthesis.cancel();
+activateAssistant("");
+startRecognition();
+}
+};
+cancelBtn.onclick=()=>{
+clearTimeout(commandTimer);
+commandBuffer="";
+speechSynthesis.cancel();
+beep(420,.09);
+if(micEnabled)returnToStandby("Abgebrochen. Ich warte wieder auf „JARVIS“.");
+else setState("off","Mikrofon ist aus.");
+};
+document.querySelectorAll("[data-command]").forEach(btn=>{
+btn.onclick=()=>{
+initAudio();
+processCommand(btn.dataset.command);
+};
+});
+document.addEventListener("visibilitychange",()=>{
+if(document.hidden&&micEnabled){
+interrupted=true;
+stopRecognition();
+setState("error","Die App ist im Hintergrund. iOS hat das Mikrofon pausiert. Öffne JARVIS wieder und tippe gegebenenfalls auf „Jetzt sprechen“.");
+}else if(!document.hidden&&micEnabled){
+setState("standby","JARVIS ist wieder aktiv und wartet auf das Aktivierungswort.");
+scheduleRestart(500);
+}
+});
+window.addEventListener("pagehide",()=>{
+if(micEnabled)stopRecognition();
+});
+if(!SpeechRecognition){
+document.getElementById("supportNotice").innerHTML=
+"<strong>Hinweis:</strong> Dieser Browser unterstützt die benötigte Spracherkennung nicht. Bitte öffne die Datei auf dem iPhone in Safari und erlaube den Mikrofonzugriff.";
+}
+if("speechSynthesis" in window){
+speechSynthesis.getVoices();
+speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices();
+}
+setState("off");
+</script>
+</body>
+</html>
